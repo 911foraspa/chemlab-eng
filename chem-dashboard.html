@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHEM//LAB — Chemistry Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #050508;
+  --surface: #0d0d14;
+  --card: #111119;
+  --border: #1e1e2e;
+  --border2: #2a2a3e;
+  --text: #e2e2f0;
+  --muted: #555570;
+  --dim: #333348;
+
+  --cyan: #00e5ff;
+  --green: #39ff7a;
+  --orange: #ff7043;
+  --yellow: #ffd54f;
+  --pink: #f06292;
+  --purple: #ce93d8;
+
+  --cyan-glow: rgba(0,229,255,0.12);
+  --green-glow: rgba(57,255,122,0.12);
+  --orange-glow: rgba(255,112,67,0.12);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* Scanline overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* Noise texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.4;
+}
+
+/* ─── LAYOUT ─── */
+.app {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-height: 100vh;
+}
+
+/* ─── HEADER ─── */
+.header {
+  padding: 20px 32px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(5,5,8,0.9);
+  backdrop-filter: blur(20px);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.logo {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  color: var(--cyan);
+  text-shadow: 0 0 20px rgba(0,229,255,0.5);
+  position: relative;
+}
+
+.logo::after {
+  content: '_';
+  animation: blink 1.2s step-end infinite;
+  color: var(--cyan);
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.logo-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-top: -4px;
+}
+
+.status-bar {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+
+.status-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: statusPulse 2s ease-in-out infinite;
+}
+
+@keyframes statusPulse {
+  0%,100% { opacity:1; box-shadow: 0 0 8px var(--green); }
+  50% { opacity:0.5; box-shadow: 0 0 4px var(--green); }
+}
+
+/* ─── NAV TABS ─── */
+.nav-tabs {
+  display: flex;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.tab {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 14px 20px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  position: relative;
+  transition: color 0.3s;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--tab-color, var(--cyan));
+  transform: scaleX(0);
+  transition: transform 0.3s;
+}
+
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--tab-color, var(--cyan)); }
+.tab.active::after { transform: scaleX(1); }
+
+.tab[data-tab="periodic"] { --tab-color: var(--cyan); }
+.tab[data-tab="molecules"] { --tab-color: var(--green); }
+.tab[data-tab="reactions"] { --tab-color: var(--orange); }
+.tab[data-tab="calculator"] { --tab-color: var(--yellow); }
+
+/* ─── CONTENT ─── */
+.content {
+  padding: 28px 32px;
+  overflow: auto;
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ─── PERIODIC TABLE ─── */
+.pt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.section-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text);
+}
+
+.section-title span { color: var(--cyan); }
+
+.pt-search {
+  background: var(--card);
+  border: 1.5px solid var(--border2);
+  border-radius: 8px;
+  padding: 8px 16px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  width: 220px;
+  outline: none;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.pt-search:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 15px var(--cyan-glow);
+}
+
+.pt-search::placeholder { color: var(--muted); }
+
+.pt-grid {
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.el {
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.el:hover {
+  border-color: white;
+  transform: scale(1.15);
+  z-index: 10;
+  box-shadow: 0 0 20px rgba(255,255,255,0.2);
+}
+
+.el .num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(5px, 0.8vw, 9px);
+  color: rgba(255,255,255,0.5);
+  line-height: 1;
+}
+
+.el .sym {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(8px, 1.2vw, 15px);
+  font-weight: 700;
+  color: white;
+  line-height: 1;
+}
+
+.el .name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(4px, 0.5vw, 7px);
+  color: rgba(255,255,255,0.55);
+  line-height: 1;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+  padding: 0 1px;
+}
+
+.el.spacer { visibility: hidden; pointer-events: none; }
+
+/* Category colors */
+.alkali-metal    { background: rgba(255,112,67,0.25); border-color: rgba(255,112,67,0.3); }
+.alkaline-earth  { background: rgba(255,213,79,0.2); border-color: rgba(255,213,79,0.25); }
+.transition      { background: rgba(0,229,255,0.15); border-color: rgba(0,229,255,0.2); }
+.post-transition { background: rgba(57,255,122,0.15); border-color: rgba(57,255,122,0.2); }
+.metalloid       { background: rgba(206,147,216,0.2); border-color: rgba(206,147,216,0.25); }
+.nonmetal        { background: rgba(240,98,146,0.2); border-color: rgba(240,98,146,0.25); }
+.halogen         { background: rgba(77,208,225,0.2); border-color: rgba(77,208,225,0.25); }
+.noble-gas       { background: rgba(128,203,196,0.2); border-color: rgba(128,203,196,0.25); }
+.lanthanide      { background: rgba(161,136,127,0.2); border-color: rgba(161,136,127,0.25); }
+.actinide        { background: rgba(255,183,77,0.15); border-color: rgba(255,183,77,0.2); }
+
+.el.highlighted {
+  border-color: white !important;
+  box-shadow: 0 0 12px rgba(255,255,255,0.4) !important;
+  transform: scale(1.05);
+}
+
+.el.dimmed { opacity: 0.15; }
+
+/* Element tooltip */
+.el-tooltip {
+  position: fixed;
+  background: var(--card);
+  border: 1.5px solid var(--cyan);
+  border-radius: 12px;
+  padding: 16px 20px;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  min-width: 200px;
+  box-shadow: 0 0 30px var(--cyan-glow);
+}
+
+.el-tooltip.visible { opacity: 1; }
+
+.tt-sym {
+  font-size: 40px;
+  font-weight: 700;
+  color: var(--cyan);
+  line-height: 1;
+}
+
+.tt-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 4px 0 8px;
+}
+
+.tt-row {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+}
+
+.tt-row span:last-child { color: var(--text); }
+
+/* Legend */
+.pt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.legend-box {
+  width: 12px; height: 12px;
+  border-radius: 3px;
+}
+
+/* ─── MOLECULES ─── */
+.mol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.mol-card {
+  background: var(--card);
+  border: 1.5px solid var(--border2);
+  border-radius: 14px;
+  padding: 20px;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.mol-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at top right, var(--mol-glow, rgba(0,229,255,0.08)), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.mol-card:hover { border-color: var(--mol-color, var(--cyan)); transform: translateY(-3px); box-shadow: 0 8px 30px var(--mol-glow, var(--cyan-glow)); }
+.mol-card:hover::before { opacity: 1; }
+
+.mol-formula {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--mol-color, var(--cyan));
+  margin-bottom: 6px;
+}
+
+.mol-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.mol-type {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.mol-props {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mol-prop {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+}
+
+.mol-prop span:last-child { color: var(--text); }
+
+/* Molecule visualizer */
+.mol-visualizer {
+  background: var(--card);
+  border: 1.5px solid var(--border2);
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 24px;
+  align-items: center;
+}
+
+.mol-canvas-wrap {
+  position: relative;
+  height: 200px;
+  background: var(--bg);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+canvas#molCanvas {
+  width: 100%;
+  height: 100%;
+}
+
+.mol-info-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mol-big-formula {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--green);
+  text-shadow: 0 0 20px rgba(57,255,122,0.3);
+}
+
+.mol-big-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mol-description {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* ─── REACTIONS ─── */
+.reaction-builder {
+  background: var(--card);
+  border: 1.5px solid var(--border2);
+  border-radius: 14px;
+  padding: 28px;
+  margin-bottom: 20px;
+}
+
+.rxn-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.rxn-input {
+  background: var(--surface);
+  border: 1.5px solid var(--border2);
+  border-radius: 8px;
+  padding: 10px 16px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  width: 160px;
+  outline: none;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.rxn-input:focus {
+  border-color: var(--orange);
+  box-shadow: 0 0 15px var(--orange-glow);
+}
+
+.rxn-arrow {
+  font-size: 28px;
+  color: var(--orange);
+  text-shadow: 0 0 10px rgba(255,112,67,0.4);
+}
+
+.rxn-plus {
+  font-size: 24px;
+  color: var(--muted);
+}
+
+.btn {
+  background: transparent;
+  border: 1.5px solid currentColor;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-orange { color: var(--orange); }
+.btn-orange:hover { background: var(--orange-glow); box-shadow: 0 0 20px var(--orange-glow); }
+
+.btn-cyan { color: var(--cyan); }
+.btn-cyan:hover { background: var(--cyan-glow); box-shadow: 0 0 20px var(--cyan-glow); }
+
+.btn-green { color: var(--green); }
+.btn-green:hover { background: var(--green-glow); box-shadow: 0 0 20px var(--green-glow); }
+
+.rxn-result {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rxn-balanced { color: var(--green); }
+.rxn-unbalanced { color: var(--orange); }
+.rxn-info { color: var(--muted); font-size: 12px; }
+
+/* Common reactions */
+.reactions-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.rxn-card {
+  background: var(--card);
+  border: 1.5px solid var(--border2);
+  border-radius: 12px;
+  padding: 18px;
+  transition: all 0.3s;
+}
+
+.rxn-card:hover {
+  border-color: var(--orange);
+  box-shadow: 0 0 20px var(--orange-glow);
+}
+
+.rxn-type-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+  display: inline-block;
+}
+
+.rxn-equation {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.rxn-equation .coeff { color: var(--orange); }
+.rxn-equation .arrow { color: var(--yellow); }
+
+.rxn-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ─── CALCULATOR ─── */
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.calc-card {
+  background: var(--card);
+  border: 1.5px solid var(--border2);
+  border-radius: 14px;
+  padding: 24px;
+  transition: border-color 0.3s;
+}
+
+.calc-card:focus-within {
+  border-color: var(--yellow);
+  box-shadow: 0 0 20px rgba(255,213,79,0.1);
+}
+
+.calc-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--yellow);
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calc-formula-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.calc-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.calc-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.calc-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.calc-input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  padding: 7px 12px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.calc-input:focus { border-color: var(--yellow); }
+
+.calc-unit {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  width: 40px;
+  text-align: right;
+}
+
+.calc-result {
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.calc-result-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.calc-result-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--yellow);
+  transition: all 0.2s;
+}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* ─── ANIMATIONS ─── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.panel.active { animation: fadeIn 0.3s ease; }
+
+@keyframes numFlash {
+  0% { opacity: 0.3; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.flash { animation: numFlash 0.25s ease; }
+
+/* Select */
+select.rxn-input {
+  appearance: none;
+  -webkit-appearance: none;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-left">
+      <div>
+        <div class="logo">CHEM//LAB</div>
+        <div class="logo-sub">Chemistry Dashboard v2.0</div>
+      </div>
+    </div>
+    <div class="status-bar">
+      <div class="status-pill"><div class="status-dot"></div> SYSTEM ONLINE</div>
+      <div class="status-pill" id="clock" style="color:var(--cyan)"></div>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav-tabs">
+    <button class="tab active" data-tab="periodic" onclick="switchTab('periodic')">
+      ⬡ Periodic Table
+    </button>
+    <button class="tab" data-tab="molecules" onclick="switchTab('molecules')">
+      ◈ Molecules
+    </button>
+    <button class="tab" data-tab="reactions" onclick="switchTab('reactions')">
+      ⚗ Reactions
+    </button>
+    <button class="tab" data-tab="calculator" onclick="switchTab('calculator')">
+      ∑ Calculator
+    </button>
+  </nav>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ═══ PERIODIC TABLE ═══ -->
+    <div class="panel active" id="panel-periodic">
+      <div class="pt-header">
+        <div>
+          <div class="section-title">Periodic <span>Table</span></div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); margin-top:4px;">118 elements // hover for details</div>
+        </div>
+        <input class="pt-search" type="text" placeholder="Search element..." oninput="searchElements(this.value)">
+      </div>
+      <div class="pt-grid" id="pt-grid"></div>
+      <div class="pt-legend" id="pt-legend"></div>
+    </div>
+
+    <!-- ═══ MOLECULES ═══ -->
+    <div class="panel" id="panel-molecules">
+      <div class="section-title" style="margin-bottom:20px;">Molecule <span style="color:var(--green)">Visualizer</span></div>
+
+      <div class="mol-visualizer">
+        <div class="mol-canvas-wrap">
+          <canvas id="molCanvas"></canvas>
+        </div>
+        <div class="mol-info-panel">
+          <div class="mol-big-formula" id="mol-big-formula">H₂O</div>
+          <div class="mol-big-name" id="mol-big-name">Water</div>
+          <div class="mol-description" id="mol-description">The most abundant molecule on Earth's surface. Polar covalent bonds create a bent geometry with 104.5° bond angle.</div>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <div style="font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted);">MW: <span style="color:var(--text)" id="mol-mw">18.015</span> g/mol</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted);">State: <span style="color:var(--text)" id="mol-state">Liquid</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:14px;">Click to explore</div>
+      <div class="mol-grid" id="mol-grid"></div>
+    </div>
+
+    <!-- ═══ REACTIONS ═══ -->
+    <div class="panel" id="panel-reactions">
+      <div class="section-title" style="margin-bottom:20px;">Chemical <span style="color:var(--orange)">Reactions</span></div>
+
+      <div class="reaction-builder">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:16px;">Equation Balancer</div>
+        <div class="rxn-row">
+          <input class="rxn-input" id="rxn-r1" placeholder="H2" value="H2" style="width:100px">
+          <span class="rxn-plus">+</span>
+          <input class="rxn-input" id="rxn-r2" placeholder="O2" value="O2" style="width:100px">
+          <span class="rxn-arrow">→</span>
+          <input class="rxn-input" id="rxn-p1" placeholder="H2O" value="H2O" style="width:100px">
+          <span class="rxn-plus">+</span>
+          <input class="rxn-input" id="rxn-p2" placeholder="(optional)" style="width:120px; opacity:0.6">
+          <button class="btn btn-orange" onclick="balanceEquation()">BALANCE</button>
+        </div>
+        <div class="rxn-result" id="rxn-result">
+          <span class="rxn-info">Enter reactants and products, then press BALANCE</span>
+        </div>
+      </div>
+
+      <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:14px;">Common Reactions</div>
+      <div class="reactions-list" id="reactions-list"></div>
+    </div>
+
+    <!-- ═══ CALCULATOR ═══ -->
+    <div class="panel" id="panel-calculator">
+      <div class="section-title" style="margin-bottom:20px;">Chem <span style="color:var(--yellow)">Calculator</span></div>
+      <div class="calc-grid" id="calc-grid"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Tooltip -->
+<div class="el-tooltip" id="el-tooltip">
+  <div class="tt-sym" id="tt-sym">H</div>
+  <div class="tt-name" id="tt-name">Hydrogen</div>
+  <div id="tt-rows"></div>
+</div>
+
+<script>
+// ─── CLOCK ───
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-US', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── TABS ───
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  if (name === 'molecules') initMolCanvas();
+}
+
+// ─── PERIODIC TABLE DATA ───
+const elements = [
+  {n:1,  sym:'H',  name:'Hydrogen',      cat:'nonmetal',       mass:1.008,   col:1,  row:1, config:'1s¹',           state:'Gas',   bp:-252.9, mp:-259.1},
+  {n:2,  sym:'He', name:'Helium',        cat:'noble-gas',      mass:4.003,   col:18, row:1, config:'1s²',           state:'Gas',   bp:-269,   mp:null},
+  {n:3,  sym:'Li', name:'Lithium',       cat:'alkali-metal',   mass:6.941,   col:1,  row:2, config:'[He] 2s¹',      state:'Solid', bp:1342,   mp:180.5},
+  {n:4,  sym:'Be', name:'Beryllium',     cat:'alkaline-earth', mass:9.012,   col:2,  row:2, config:'[He] 2s²',      state:'Solid', bp:2970,   mp:1287},
+  {n:5,  sym:'B',  name:'Boron',         cat:'metalloid',      mass:10.81,   col:13, row:2, config:'[He] 2s²2p¹',   state:'Solid', bp:2076,   mp:2076},
+  {n:6,  sym:'C',  name:'Carbon',        cat:'nonmetal',       mass:12.011,  col:14, row:2, config:'[He] 2s²2p²',   state:'Solid', bp:3642,   mp:3642},
+  {n:7,  sym:'N',  name:'Nitrogen',      cat:'nonmetal',       mass:14.007,  col:15, row:2, config:'[He] 2s²2p³',   state:'Gas',   bp:-195.8, mp:-210},
+  {n:8,  sym:'O',  name:'Oxygen',        cat:'nonmetal',       mass:15.999,  col:16, row:2, config:'[He] 2s²2p⁴',   state:'Gas',   bp:-183,   mp:-218.8},
+  {n:9,  sym:'F',  name:'Fluorine',      cat:'halogen',        mass:18.998,  col:17, row:2, config:'[He] 2s²2p⁵',   state:'Gas',   bp:-188.1, mp:-219.6},
+  {n:10, sym:'Ne', name:'Neon',          cat:'noble-gas',      mass:20.18,   col:18, row:2, config:'[He] 2s²2p⁶',   state:'Gas',   bp:-246.1, mp:-248.6},
+  {n:11, sym:'Na', name:'Sodium',        cat:'alkali-metal',   mass:22.99,   col:1,  row:3, config:'[Ne] 3s¹',      state:'Solid', bp:883,    mp:97.8},
+  {n:12, sym:'Mg', name:'Magnesium',     cat:'alkaline-earth', mass:24.305,  col:2,  row:3, config:'[Ne] 3s²',      state:'Solid', bp:1090,   mp:650},
+  {n:13, sym:'Al', name:'Aluminum',      cat:'post-transition',mass:26.982,  col:13, row:3, config:'[Ne] 3s²3p¹',   state:'Solid', bp:2519,   mp:660.3},
+  {n:14, sym:'Si', name:'Silicon',       cat:'metalloid',      mass:28.086,  col:14, row:3, config:'[Ne] 3s²3p²',   state:'Solid', bp:3265,   mp:1414},
+  {n:15, sym:'P',  name:'Phosphorus',    cat:'nonmetal',       mass:30.974,  col:15, row:3, config:'[Ne] 3s²3p³',   state:'Solid', bp:280.5,  mp:44.2},
+  {n:16, sym:'S',  name:'Sulfur',        cat:'nonmetal',       mass:32.06,   col:16, row:3, config:'[Ne] 3s²3p⁴',   state:'Solid', bp:444.6,  mp:115.2},
+  {n:17, sym:'Cl', name:'Chlorine',      cat:'halogen',        mass:35.45,   col:17, row:3, config:'[Ne] 3s²3p⁵',   state:'Gas',   bp:-34.1,  mp:-101.5},
+  {n:18, sym:'Ar', name:'Argon',         cat:'noble-gas',      mass:39.948,  col:18, row:3, config:'[Ne] 3s²3p⁶',   state:'Gas',   bp:-185.8, mp:-189.4},
+  {n:19, sym:'K',  name:'Potassium',     cat:'alkali-metal',   mass:39.098,  col:1,  row:4, config:'[Ar] 4s¹',      state:'Solid', bp:759,    mp:63.5},
+  {n:20, sym:'Ca', name:'Calcium',       cat:'alkaline-earth', mass:40.078,  col:2,  row:4, config:'[Ar] 4s²',      state:'Solid', bp:1484,   mp:842},
+  {n:21, sym:'Sc', name:'Scandium',      cat:'transition',     mass:44.956,  col:3,  row:4, config:'[Ar] 3d¹4s²',   state:'Solid', bp:2836,   mp:1541},
+  {n:22, sym:'Ti', name:'Titanium',      cat:'transition',     mass:47.867,  col:4,  row:4, config:'[Ar] 3d²4s²',   state:'Solid', bp:3287,   mp:1668},
+  {n:23, sym:'V',  name:'Vanadium',      cat:'transition',     mass:50.942,  col:5,  row:4, config:'[Ar] 3d³4s²',   state:'Solid', bp:3407,   mp:1910},
+  {n:24, sym:'Cr', name:'Chromium',      cat:'transition',     mass:51.996,  col:6,  row:4, config:'[Ar] 3d⁵4s¹',   state:'Solid', bp:2671,   mp:1907},
+  {n:25, sym:'Mn', name:'Manganese',     cat:'transition',     mass:54.938,  col:7,  row:4, config:'[Ar] 3d⁵4s²',   state:'Solid', bp:2061,   mp:1246},
+  {n:26, sym:'Fe', name:'Iron',          cat:'transition',     mass:55.845,  col:8,  row:4, config:'[Ar] 3d⁶4s²',   state:'Solid', bp:2861,   mp:1538},
+  {n:27, sym:'Co', name:'Cobalt',        cat:'transition',     mass:58.933,  col:9,  row:4, config:'[Ar] 3d⁷4s²',   state:'Solid', bp:2927,   mp:1495},
+  {n:28, sym:'Ni', name:'Nickel',        cat:'transition',     mass:58.693,  col:10, row:4, config:'[Ar] 3d⁸4s²',   state:'Solid', bp:2913,   mp:1455},
+  {n:29, sym:'Cu', name:'Copper',        cat:'transition',     mass:63.546,  col:11, row:4, config:'[Ar] 3d¹⁰4s¹',  state:'Solid', bp:2562,   mp:1085},
+  {n:30, sym:'Zn', name:'Zinc',          cat:'transition',     mass:65.38,   col:12, row:4, config:'[Ar] 3d¹⁰4s²',  state:'Solid', bp:907,    mp:419.5},
+  {n:31, sym:'Ga', name:'Gallium',       cat:'post-transition',mass:69.723,  col:13, row:4, config:'[Ar] 3d¹⁰4s²4p¹',state:'Solid',bp:2204,   mp:29.8},
+  {n:32, sym:'Ge', name:'Germanium',     cat:'metalloid',      mass:72.63,   col:14, row:4, config:'[Ar] 3d¹⁰4s²4p²',state:'Solid',bp:2833,   mp:938.3},
+  {n:33, sym:'As', name:'Arsenic',       cat:'metalloid',      mass:74.922,  col:15, row:4, config:'[Ar] 3d¹⁰4s²4p³',state:'Solid',bp:614,    mp:817},
+  {n:34, sym:'Se', name:'Selenium',      cat:'nonmetal',       mass:78.971,  col:16, row:4, config:'[Ar] 3d¹⁰4s²4p⁴',state:'Solid',bp:685,    mp:221},
+  {n:35, sym:'Br', name:'Bromine',       cat:'halogen',        mass:79.904,  col:17, row:4, config:'[Ar] 3d¹⁰4s²4p⁵',state:'Liquid',bp:58.8,  mp:-7.2},
+  {n:36, sym:'Kr', name:'Krypton',       cat:'noble-gas',      mass:83.798,  col:18, row:4, config:'[Ar] 3d¹⁰4s²4p⁶',state:'Gas',  bp:-153.4, mp:-157.4},
+  {n:37, sym:'Rb', name:'Rubidium',      cat:'alkali-metal',   mass:85.468,  col:1,  row:5, config:'[Kr] 5s¹',      state:'Solid', bp:688,    mp:39.3},
+  {n:38, sym:'Sr', name:'Strontium',     cat:'alkaline-earth', mass:87.62,   col:2,  row:5, config:'[Kr] 5s²',      state:'Solid', bp:1382,   mp:777},
+  {n:39, sym:'Y',  name:'Yttrium',       cat:'transition',     mass:88.906,  col:3,  row:5, config:'[Kr] 4d¹5s²',   state:'Solid', bp:3345,   mp:1522},
+  {n:40, sym:'Zr', name:'Zirconium',     cat:'transition',     mass:91.224,  col:4,  row:5, config:'[Kr] 4d²5s²',   state:'Solid', bp:4409,   mp:1855},
+  {n:41, sym:'Nb', name:'Niobium',       cat:'transition',     mass:92.906,  col:5,  row:5, config:'[Kr] 4d⁴5s¹',   state:'Solid', bp:4744,   mp:2477},
+  {n:42, sym:'Mo', name:'Molybdenum',    cat:'transition',     mass:95.96,   col:6,  row:5, config:'[Kr] 4d⁵5s¹',   state:'Solid', bp:4639,   mp:2623},
+  {n:43, sym:'Tc', name:'Technetium',    cat:'transition',     mass:98,      col:7,  row:5, config:'[Kr] 4d⁵5s²',   state:'Solid', bp:4265,   mp:2157},
+  {n:44, sym:'Ru', name:'Ruthenium',     cat:'transition',     mass:101.07,  col:8,  row:5, config:'[Kr] 4d⁷5s¹',   state:'Solid', bp:4150,   mp:2334},
+  {n:45, sym:'Rh', name:'Rhodium',       cat:'transition',     mass:102.906, col:9,  row:5, config:'[Kr] 4d⁸5s¹',   state:'Solid', bp:3695,   mp:1964},
+  {n:46, sym:'Pd', name:'Palladium',     cat:'transition',     mass:106.42,  col:10, row:5, config:'[Kr] 4d¹⁰',     state:'Solid', bp:2963,   mp:1555},
+  {n:47, sym:'Ag', name:'Silver',        cat:'transition',     mass:107.868, col:11, row:5, config:'[Kr] 4d¹⁰5s¹',  state:'Solid', bp:2162,   mp:961.8},
+  {n:48, sym:'Cd', name:'Cadmium',       cat:'transition',     mass:112.411, col:12, row:5, config:'[Kr] 4d¹⁰5s²',  state:'Solid', bp:767,    mp:321.1},
+  {n:49, sym:'In', name:'Indium',        cat:'post-transition',mass:114.818, col:13, row:5, config:'[Kr] 4d¹⁰5s²5p¹',state:'Solid',bp:2072,   mp:156.6},
+  {n:50, sym:'Sn', name:'Tin',           cat:'post-transition',mass:118.71,  col:14, row:5, config:'[Kr] 4d¹⁰5s²5p²',state:'Solid',bp:2602,   mp:231.9},
+  {n:51, sym:'Sb', name:'Antimony',      cat:'metalloid',      mass:121.76,  col:15, row:5, config:'[Kr] 4d¹⁰5s²5p³',state:'Solid',bp:1587,   mp:630.6},
+  {n:52, sym:'Te', name:'Tellurium',     cat:'metalloid',      mass:127.6,   col:16, row:5, config:'[Kr] 4d¹⁰5s²5p⁴',state:'Solid',bp:988,    mp:449.5},
+  {n:53, sym:'I',  name:'Iodine',        cat:'halogen',        mass:126.904, col:17, row:5, config:'[Kr] 4d¹⁰5s²5p⁵',state:'Solid',bp:184.4,  mp:113.7},
+  {n:54, sym:'Xe', name:'Xenon',         cat:'noble-gas',      mass:131.293, col:18, row:5, config:'[Kr] 4d¹⁰5s²5p⁶',state:'Gas',  bp:-108.1, mp:-111.8},
+  {n:55, sym:'Cs', name:'Cesium',        cat:'alkali-metal',   mass:132.905, col:1,  row:6, config:'[Xe] 6s¹',      state:'Solid', bp:671,    mp:28.5},
+  {n:56, sym:'Ba', name:'Barium',        cat:'alkaline-earth', mass:137.327, col:2,  row:6, config:'[Xe] 6s²',      state:'Solid', bp:1845,   mp:729},
+  {n:72, sym:'Hf', name:'Hafnium',       cat:'transition',     mass:178.49,  col:4,  row:6, config:'[Xe] 4f¹⁴5d²6s²',state:'Solid',bp:4603,   mp:2233},
+  {n:73, sym:'Ta', name:'Tantalum',      cat:'transition',     mass:180.948, col:5,  row:6, config:'[Xe] 4f¹⁴5d³6s²',state:'Solid',bp:5458,   mp:3017},
+  {n:74, sym:'W',  name:'Tungsten',      cat:'transition',     mass:183.84,  col:6,  row:6, config:'[Xe] 4f¹⁴5d⁴6s²',state:'Solid',bp:5555,   mp:3422},
+  {n:75, sym:'Re', name:'Rhenium',       cat:'transition',     mass:186.207, col:7,  row:6, config:'[Xe] 4f¹⁴5d⁵6s²',state:'Solid',bp:5596,   mp:3186},
+  {n:76, sym:'Os', name:'Osmium',        cat:'transition',     mass:190.23,  col:8,  row:6, config:'[Xe] 4f¹⁴5d⁶6s²',state:'Solid',bp:5012,   mp:3033},
+  {n:77, sym:'Ir', name:'Iridium',       cat:'transition',     mass:192.217, col:9,  row:6, config:'[Xe] 4f¹⁴5d⁷6s²',state:'Solid',bp:4428,   mp:2446},
+  {n:78, sym:'Pt', name:'Platinum',      cat:'transition',     mass:195.084, col:10, row:6, config:'[Xe] 4f¹⁴5d⁹6s¹',state:'Solid',bp:3825,   mp:1768},
+  {n:79, sym:'Au', name:'Gold',          cat:'transition',     mass:196.967, col:11, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s¹',state:'Solid',bp:2856,  mp:1064},
+  {n:80, sym:'Hg', name:'Mercury',       cat:'transition',     mass:200.592, col:12, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s²',state:'Liquid',bp:356.7,mp:-38.8},
+  {n:81, sym:'Tl', name:'Thallium',      cat:'post-transition',mass:204.383, col:13, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s²6p¹',state:'Solid',bp:1473,mp:304},
+  {n:82, sym:'Pb', name:'Lead',          cat:'post-transition',mass:207.2,   col:14, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s²6p²',state:'Solid',bp:1749,mp:327.5},
+  {n:83, sym:'Bi', name:'Bismuth',       cat:'post-transition',mass:208.98,  col:15, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s²6p³',state:'Solid',bp:1564,mp:271.4},
+  {n:84, sym:'Po', name:'Polonium',      cat:'post-transition',mass:209,     col:16, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s²6p⁴',state:'Solid',bp:962, mp:254},
+  {n:85, sym:'At', name:'Astatine',      cat:'halogen',        mass:210,     col:17, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s²6p⁵',state:'Solid',bp:337, mp:302},
+  {n:86, sym:'Rn', name:'Radon',         cat:'noble-gas',      mass:222,     col:18, row:6, config:'[Xe] 4f¹⁴5d¹⁰6s²6p⁶',state:'Gas',  bp:-61.7,mp:-71},
+  {n:87, sym:'Fr', name:'Francium',      cat:'alkali-metal',   mass:223,     col:1,  row:7, config:'[Rn] 7s¹',      state:'Solid', bp:677,    mp:27},
+  {n:88, sym:'Ra', name:'Radium',        cat:'alkaline-earth', mass:226,     col:2,  row:7, config:'[Rn] 7s²',      state:'Solid', bp:1737,   mp:700},
+  // Lanthanides (row 8)
+  {n:57, sym:'La', name:'Lanthanum',     cat:'lanthanide',     mass:138.905, col:3,  row:8, config:'[Xe] 5d¹6s²',   state:'Solid', bp:3464,   mp:920},
+  {n:58, sym:'Ce', name:'Cerium',        cat:'lanthanide',     mass:140.116, col:4,  row:8, config:'[Xe] 4f¹5d¹6s²',state:'Solid', bp:3443,   mp:798},
+  {n:59, sym:'Pr', name:'Praseodymium',  cat:'lanthanide',     mass:140.908, col:5,  row:8, config:'[Xe] 4f³6s²',   state:'Solid', bp:3520,   mp:931},
+  {n:60, sym:'Nd', name:'Neodymium',     cat:'lanthanide',     mass:144.242, col:6,  row:8, config:'[Xe] 4f⁴6s²',   state:'Solid', bp:3074,   mp:1021},
+  {n:61, sym:'Pm', name:'Promethium',    cat:'lanthanide',     mass:145,     col:7,  row:8, config:'[Xe] 4f⁵6s²',   state:'Solid', bp:3000,   mp:1100},
+  {n:62, sym:'Sm', name:'Samarium',      cat:'lanthanide',     mass:150.36,  col:8,  row:8, config:'[Xe] 4f⁶6s²',   state:'Solid', bp:1794,   mp:1072},
+  {n:63, sym:'Eu', name:'Europium',      cat:'lanthanide',     mass:151.964, col:9,  row:8, config:'[Xe] 4f⁷6s²',   state:'Solid', bp:1529,   mp:822},
+  {n:64, sym:'Gd', name:'Gadolinium',    cat:'lanthanide',     mass:157.25,  col:10, row:8, config:'[Xe] 4f⁷5d¹6s²',state:'Solid', bp:3273,   mp:1313},
+  {n:65, sym:'Tb', name:'Terbium',       cat:'lanthanide',     mass:158.925, col:11, row:8, config:'[Xe] 4f⁹6s²',   state:'Solid', bp:3230,   mp:1356},
+  {n:66, sym:'Dy', name:'Dysprosium',    cat:'lanthanide',     mass:162.5,   col:12, row:8, config:'[Xe] 4f¹⁰6s²',  state:'Solid', bp:2567,   mp:1412},
+  {n:67, sym:'Ho', name:'Holmium',       cat:'lanthanide',     mass:164.93,  col:13, row:8, config:'[Xe] 4f¹¹6s²',  state:'Solid', bp:2700,   mp:1474},
+  {n:68, sym:'Er', name:'Erbium',        cat:'lanthanide',     mass:167.259, col:14, row:8, config:'[Xe] 4f¹²6s²',  state:'Solid', bp:2868,   mp:1529},
+  {n:69, sym:'Tm', name:'Thulium',       cat:'lanthanide',     mass:168.934, col:15, row:8, config:'[Xe] 4f¹³6s²',  state:'Solid', bp:1950,   mp:1545},
+  {n:70, sym:'Yb', name:'Ytterbium',     cat:'lanthanide',     mass:173.054, col:16, row:8, config:'[Xe] 4f¹⁴6s²',  state:'Solid', bp:1196,   mp:824},
+  {n:71, sym:'Lu', name:'Lutetium',      cat:'lanthanide',     mass:174.967, col:17, row:8, config:'[Xe] 4f¹⁴5d¹6s²',state:'Solid',bp:3402,   mp:1663},
+  // Actinides (row 9)
+  {n:89, sym:'Ac', name:'Actinium',      cat:'actinide',       mass:227,     col:3,  row:9, config:'[Rn] 6d¹7s²',   state:'Solid', bp:3198,   mp:1050},
+  {n:90, sym:'Th', name:'Thorium',       cat:'actinide',       mass:232.038, col:4,  row:9, config:'[Rn] 6d²7s²',   state:'Solid', bp:4788,   mp:1750},
+  {n:91, sym:'Pa', name:'Protactinium',  cat:'actinide',       mass:231.036, col:5,  row:9, config:'[Rn] 5f²6d¹7s²',state:'Solid', bp:4027,   mp:1568},
+  {n:92, sym:'U',  name:'Uranium',       cat:'actinide',       mass:238.029, col:6,  row:9, config:'[Rn] 5f³6d¹7s²',state:'Solid', bp:4131,   mp:1135},
+  {n:93, sym:'Np', name:'Neptunium',     cat:'actinide',       mass:237,     col:7,  row:9, config:'[Rn] 5f⁴6d¹7s²',state:'Solid', bp:4000,   mp:644},
+  {n:94, sym:'Pu', name:'Plutonium',     cat:'actinide',       mass:244,     col:8,  row:9, config:'[Rn] 5f⁶7s²',   state:'Solid', bp:3228,   mp:640},
+  {n:95, sym:'Am', name:'Americium',     cat:'actinide',       mass:243,     col:9,  row:9, config:'[Rn] 5f⁷7s²',   state:'Solid', bp:2011,   mp:1176},
+  {n:96, sym:'Cm', name:'Curium',        cat:'actinide',       mass:247,     col:10, row:9, config:'[Rn] 5f⁷6d¹7s²',state:'Solid', bp:3110,   mp:1345},
+  {n:97, sym:'Bk', name:'Berkelium',     cat:'actinide',       mass:247,     col:11, row:9, config:'[Rn] 5f⁹7s²',   state:'Solid', bp:2627,   mp:986},
+  {n:98, sym:'Cf', name:'Californium',   cat:'actinide',       mass:251,     col:12, row:9, config:'[Rn] 5f¹⁰7s²',  state:'Solid', bp:1745,   mp:900},
+  {n:99, sym:'Es', name:'Einsteinium',   cat:'actinide',       mass:252,     col:13, row:9, config:'[Rn] 5f¹¹7s²',  state:'Solid', bp:996,    mp:860},
+  {n:100,sym:'Fm', name:'Fermium',       cat:'actinide',       mass:257,     col:14, row:9, config:'[Rn] 5f¹²7s²',  state:'Solid', bp:null,   mp:1527},
+  {n:101,sym:'Md', name:'Mendelevium',   cat:'actinide',       mass:258,     col:15, row:9, config:'[Rn] 5f¹³7s²',  state:'Solid', bp:null,   mp:827},
+  {n:102,sym:'No', name:'Nobelium',      cat:'actinide',       mass:259,     col:16, row:9, config:'[Rn] 5f¹⁴7s²',  state:'Solid', bp:null,   mp:827},
+  {n:103,sym:'Lr', name:'Lawrencium',    cat:'actinide',       mass:262,     col:17, row:9, config:'[Rn] 5f¹⁴7s²7p¹',state:'Solid',bp:null,   mp:1627},
+  // Period 7 transitions
+  {n:104,sym:'Rf', name:'Rutherfordium', cat:'transition',     mass:267,     col:4,  row:7, config:'[Rn] 5f¹⁴6d²7s²',state:'Solid',bp:null,   mp:null},
+  {n:105,sym:'Db', name:'Dubnium',       cat:'transition',     mass:270,     col:5,  row:7, config:'[Rn] 5f¹⁴6d³7s²',state:'Solid',bp:null,   mp:null},
+  {n:106,sym:'Sg', name:'Seaborgium',    cat:'transition',     mass:271,     col:6,  row:7, config:'[Rn] 5f¹⁴6d⁴7s²',state:'Solid',bp:null,   mp:null},
+  {n:107,sym:'Bh', name:'Bohrium',       cat:'transition',     mass:270,     col:7,  row:7, config:'[Rn] 5f¹⁴6d⁵7s²',state:'Solid',bp:null,   mp:null},
+  {n:108,sym:'Hs', name:'Hassium',       cat:'transition',     mass:277,     col:8,  row:7, config:'[Rn] 5f¹⁴6d⁶7s²',state:'Solid',bp:null,   mp:null},
+  {n:109,sym:'Mt', name:'Meitnerium',    cat:'transition',     mass:276,     col:9,  row:7, config:'[Rn] 5f¹⁴6d⁷7s²',state:'Solid',bp:null,   mp:null},
+  {n:110,sym:'Ds', name:'Darmstadtium',  cat:'transition',     mass:281,     col:10, row:7, config:'[Rn] 5f¹⁴6d⁸7s²',state:'Solid',bp:null,   mp:null},
+  {n:111,sym:'Rg', name:'Roentgenium',   cat:'transition',     mass:282,     col:11, row:7, config:'[Rn] 5f¹⁴6d⁹7s²',state:'Solid',bp:null,   mp:null},
+  {n:112,sym:'Cn', name:'Copernicium',   cat:'transition',     mass:285,     col:12, row:7, config:'[Rn] 5f¹⁴6d¹⁰7s²',state:'Gas',  bp:null,   mp:null},
+  {n:113,sym:'Nh', name:'Nihonium',      cat:'post-transition',mass:286,     col:13, row:7, config:'[Rn] 5f¹⁴6d¹⁰7s²7p¹',state:'Solid',bp:null,mp:null},
+  {n:114,sym:'Fl', name:'Flerovium',     cat:'post-transition',mass:289,     col:14, row:7, config:'[Rn] 5f¹⁴6d¹⁰7s²7p²',state:'Gas', bp:null,  mp:null},
+  {n:115,sym:'Mc', name:'Moscovium',     cat:'post-transition',mass:290,     col:15, row:7, config:'[Rn] 5f¹⁴6d¹⁰7s²7p³',state:'Solid',bp:null,mp:null},
+  {n:116,sym:'Lv', name:'Livermorium',   cat:'post-transition',mass:293,     col:16, row:7, config:'[Rn] 5f¹⁴6d¹⁰7s²7p⁴',state:'Solid',bp:null,mp:null},
+  {n:117,sym:'Ts', name:'Tennessine',    cat:'halogen',        mass:294,     col:17, row:7, config:'[Rn] 5f¹⁴6d¹⁰7s²7p⁵',state:'Solid',bp:null,mp:null},
+  {n:118,sym:'Og', name:'Oganesson',     cat:'noble-gas',      mass:294,     col:18, row:7, config:'[Rn] 5f¹⁴6d¹⁰7s²7p⁶',state:'Gas', bp:null,  mp:null},
+];
+
+function buildPeriodicTable() {
+  const grid = document.getElementById('pt-grid');
+  // Build a 9×18 sparse grid
+  const cells = Array(9).fill(null).map(() => Array(18).fill(null));
+
+  elements.forEach(el => {
+    if (el.row <= 9 && el.col <= 18) {
+      cells[el.row - 1][el.col - 1] = el;
+    }
+  });
+
+  // Special: La/Ac placeholders in rows 6,7
+  const specialPlaceholders = [
+    { row: 6, col: 3, text: '57-71' },
+    { row: 7, col: 3, text: '89-103' }
+  ];
+
+  grid.innerHTML = '';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 18; c++) {
+      const el = cells[r][c];
+      if (el) {
+        const div = document.createElement('div');
+        div.className = `el ${el.cat}`;
+        div.dataset.n = el.n;
+        div.innerHTML = `
+          <span class="num">${el.n}</span>
+          <span class="sym">${el.sym}</span>
+          <span class="name">${el.name}</span>
+        `;
+        div.addEventListener('mouseenter', (e) => showTooltip(el, e));
+        div.addEventListener('mousemove', (e) => moveTooltip(e));
+        div.addEventListener('mouseleave', hideTooltip);
+        grid.appendChild(div);
+      } else {
+        // Check if it's a gap row 6 col 3 or row 7 col 3
+        const isSpecial = r === 5 && c === 2;
+        const isSpecial2 = r === 6 && c === 2;
+        const div = document.createElement('div');
+        if (isSpecial) {
+          div.className = 'el lanthanide';
+          div.style.opacity = '0.5';
+          div.style.fontSize = '7px';
+          div.innerHTML = `<span class="sym" style="font-size:9px">La-Lu</span>`;
+        } else if (isSpecial2) {
+          div.className = 'el actinide';
+          div.style.opacity = '0.5';
+          div.innerHTML = `<span class="sym" style="font-size:9px">Ac-Lr</span>`;
+        } else if (r === 7 || r === 8) {
+          // Lanthanide/actinide rows — spacer for first 2 cols
+          div.className = (r === 7) ? 'el lanthanide' : 'el actinide';
+          if (c < 2) div.className = 'el spacer';
+        } else {
+          div.className = 'el spacer';
+        }
+        grid.appendChild(div);
+      }
+    }
+  }
+
+  buildLegend();
+}
+
+function showTooltip(el, e) {
+  const tt = document.getElementById('el-tooltip');
+  document.getElementById('tt-sym').textContent = el.sym;
+  document.getElementById('tt-name').textContent = el.name;
+
+  const catColorMap = {
+    'alkali-metal': '#ff7043', 'alkaline-earth': '#ffd54f', 'transition': '#00e5ff',
+    'post-transition': '#39ff7a', 'metalloid': '#ce93d8', 'nonmetal': '#f06292',
+    'halogen': '#4dd0e1', 'noble-gas': '#80cbc4', 'lanthanide': '#a1887f', 'actinide': '#ffb74d'
+  };
+
+  document.getElementById('tt-sym').style.color = catColorMap[el.cat] || '#00e5ff';
+
+  document.getElementById('tt-rows').innerHTML = `
+    <div class="tt-row"><span>Atomic #</span><span>${el.n}</span></div>
+    <div class="tt-row"><span>Mass</span><span>${el.mass} u</span></div>
+    <div class="tt-row"><span>Category</span><span>${el.cat.replace('-', ' ')}</span></div>
+    <div class="tt-row"><span>Config</span><span>${el.config}</span></div>
+    <div class="tt-row"><span>State (25°C)</span><span>${el.state}</span></div>
+    <div class="tt-row"><span>Melting pt</span><span>${el.mp !== null ? el.mp + ' °C' : 'Unknown'}</span></div>
+    <div class="tt-row"><span>Boiling pt</span><span>${el.bp !== null ? el.bp + ' °C' : 'Unknown'}</span></div>
+  `;
+  tt.classList.add('visible');
+  moveTooltip(e);
+}
+
+function moveTooltip(e) {
+  const tt = document.getElementById('el-tooltip');
+  let x = e.clientX + 16, y = e.clientY + 16;
+  if (x + 220 > window.innerWidth) x = e.clientX - 230;
+  if (y + 200 > window.innerHeight) y = e.clientY - 210;
+  tt.style.left = x + 'px';
+  tt.style.top = y + 'px';
+}
+
+function hideTooltip() {
+  document.getElementById('el-tooltip').classList.remove('visible');
+}
+
+function searchElements(q) {
+  const els = document.querySelectorAll('.el:not(.spacer)');
+  if (!q) {
+    els.forEach(el => { el.classList.remove('highlighted', 'dimmed'); });
+    return;
+  }
+  q = q.toLowerCase();
+  els.forEach(el => {
+    const n = el.dataset.n;
+    if (!n) return;
+    const data = elements.find(e => e.n == n);
+    if (!data) return;
+    const match = data.name.toLowerCase().includes(q) || data.sym.toLowerCase().includes(q) || String(data.n).includes(q);
+    el.classList.toggle('highlighted', match);
+    el.classList.toggle('dimmed', !match);
+  });
+}
+
+const catColors = {
+  'alkali-metal': '#ff7043', 'alkaline-earth': '#ffd54f', 'transition': '#00e5ff',
+  'post-transition': '#39ff7a', 'metalloid': '#ce93d8', 'nonmetal': '#f06292',
+  'halogen': '#4dd0e1', 'noble-gas': '#80cbc4', 'lanthanide': '#a1887f', 'actinide': '#ffb74d'
+};
+
+function buildLegend() {
+  const leg = document.getElementById('pt-legend');
+  Object.entries(catColors).forEach(([cat, color]) => {
+    leg.innerHTML += `
+      <div class="legend-item">
+        <div class="legend-box" style="background:${color}33; border:1px solid ${color}55;"></div>
+        ${cat.replace('-', ' ')}
+      </div>
+    `;
+  });
+}
+
+// ─── MOLECULES ───
+const molecules = [
+  {
+    formula: 'H₂O', name: 'Water', type: 'Inorganic',
+    mw: 18.015, state: 'Liquid', bp: '100°C', mp: '0°C',
+    desc: 'The most abundant molecule on Earth\'s surface. Polar covalent bonds create a bent geometry with 104.5° bond angle.',
+    color: '#00e5ff', glow: 'rgba(0,229,255,0.12)',
+    atoms: [{sym:'O', color:'#ff4444', r:16, x:0, y:0}, {sym:'H', color:'#aaaaff', r:9, x:-28, y:20}, {sym:'H', color:'#aaaaff', r:9, x:28, y:20}],
+    bonds: [[0,1],[0,2]]
+  },
+  {
+    formula: 'CO₂', name: 'Carbon Dioxide', type: 'Inorganic',
+    mw: 44.01, state: 'Gas', bp: '-78.5°C', mp: '-56.6°C',
+    desc: 'Linear molecule with two double bonds. Key greenhouse gas and product of combustion.',
+    color: '#39ff7a', glow: 'rgba(57,255,122,0.12)',
+    atoms: [{sym:'C', color:'#888888', r:13, x:0, y:0}, {sym:'O', color:'#ff4444', r:14, x:-38, y:0}, {sym:'O', color:'#ff4444', r:14, x:38, y:0}],
+    bonds: [[0,1],[0,2]]
+  },
+  {
+    formula: 'CH₄', name: 'Methane', type: 'Organic',
+    mw: 16.043, state: 'Gas', bp: '-161.5°C', mp: '-182.5°C',
+    desc: 'Simplest hydrocarbon. Tetrahedral geometry with 109.5° bond angles. Primary component of natural gas.',
+    color: '#ffd54f', glow: 'rgba(255,213,79,0.12)',
+    atoms: [{sym:'C', color:'#888888', r:13, x:0, y:0}, {sym:'H', color:'#aaaaff', r:9, x:0, y:-36}, {sym:'H', color:'#aaaaff', r:9, x:36, y:0}, {sym:'H', color:'#aaaaff', r:9, x:0, y:36}, {sym:'H', color:'#aaaaff', r:9, x:-36, y:0}],
+    bonds: [[0,1],[0,2],[0,3],[0,4]]
+  },
+  {
+    formula: 'NH₃', name: 'Ammonia', type: 'Inorganic',
+    mw: 17.031, state: 'Gas', bp: '-33.4°C', mp: '-77.7°C',
+    desc: 'Trigonal pyramidal geometry due to lone pair. Essential in fertilizer production and refrigeration.',
+    color: '#ce93d8', glow: 'rgba(206,147,216,0.12)',
+    atoms: [{sym:'N', color:'#4488ff', r:14, x:0, y:-8}, {sym:'H', color:'#aaaaff', r:9, x:-32, y:22}, {sym:'H', color:'#aaaaff', r:9, x:0, y:30}, {sym:'H', color:'#aaaaff', r:9, x:32, y:22}],
+    bonds: [[0,1],[0,2],[0,3]]
+  },
+  {
+    formula: 'NaCl', name: 'Sodium Chloride', type: 'Ionic',
+    mw: 58.44, state: 'Solid', bp: '1465°C', mp: '801°C',
+    desc: 'Ionic compound forming cubic crystal lattice. Table salt — essential electrolyte in biology.',
+    color: '#ff7043', glow: 'rgba(255,112,67,0.12)',
+    atoms: [{sym:'Na', color:'#ffaa44', r:15, x:-22, y:0}, {sym:'Cl', color:'#88ff44', r:18, x:22, y:0}],
+    bonds: [[0,1]]
+  },
+  {
+    formula: 'C₆H₆', name: 'Benzene', type: 'Aromatic',
+    mw: 78.11, state: 'Liquid', bp: '80.1°C', mp: '5.5°C',
+    desc: 'Aromatic ring with delocalized π electrons. Fundamental structure in organic chemistry.',
+    color: '#f06292', glow: 'rgba(240,98,146,0.12)',
+    atoms: [
+      {sym:'C', color:'#888888', r:11, x:0, y:-40},
+      {sym:'C', color:'#888888', r:11, x:35, y:-20},
+      {sym:'C', color:'#888888', r:11, x:35, y:20},
+      {sym:'C', color:'#888888', r:11, x:0, y:40},
+      {sym:'C', color:'#888888', r:11, x:-35, y:20},
+      {sym:'C', color:'#888888', r:11, x:-35, y:-20}
+    ],
+    bonds: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]
+  },
+  {
+    formula: 'H₂SO₄', name: 'Sulfuric Acid', type: 'Inorganic',
+    mw: 98.079, state: 'Liquid', bp: '337°C', mp: '10°C',
+    desc: 'Strong diprotic acid. Most widely produced industrial chemical. Tetrahedral around S.',
+    color: '#ff7043', glow: 'rgba(255,112,67,0.12)',
+    atoms: [{sym:'S', color:'#ffff44', r:15, x:0, y:0},{sym:'O', color:'#ff4444', r:12, x:-32, y:-22},{sym:'O', color:'#ff4444', r:12, x:32, y:-22},{sym:'O', color:'#ff4444', r:12, x:-28, y:26},{sym:'O', color:'#ff4444', r:12, x:28, y:26}],
+    bonds: [[0,1],[0,2],[0,3],[0,4]]
+  },
+  {
+    formula: 'HCl', name: 'Hydrochloric Acid', type: 'Inorganic',
+    mw: 36.461, state: 'Gas', bp: '-85.1°C', mp: '-114.2°C',
+    desc: 'Strong acid, linear diatomic molecule. Produced in stomach as gastric acid.',
+    color: '#4dd0e1', glow: 'rgba(77,208,225,0.12)',
+    atoms: [{sym:'H', color:'#aaaaff', r:9, x:-20, y:0}, {sym:'Cl', color:'#88ff44', r:16, x:20, y:0}],
+    bonds: [[0,1]]
+  }
+];
+
+let selectedMol = molecules[0];
+let molAngle = 0;
+let molAnimId = null;
+
+function buildMolecules() {
+  const grid = document.getElementById('mol-grid');
+  molecules.forEach((mol, i) => {
+    grid.innerHTML += `
+      <div class="mol-card" style="--mol-color:${mol.color}; --mol-glow:${mol.glow}" onclick="selectMol(${i})">
+        <div class="mol-formula" style="color:${mol.color}">${mol.formula}</div>
+        <div class="mol-name">${mol.name}</div>
+        <div class="mol-type">${mol.type}</div>
+        <div class="mol-props">
+          <div class="mol-prop"><span>MW</span><span>${mol.mw} g/mol</span></div>
+          <div class="mol-prop"><span>State</span><span>${mol.state}</span></div>
+          <div class="mol-prop"><span>BP</span><span>${mol.bp}</span></div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function selectMol(i) {
+  selectedMol = molecules[i];
+  document.getElementById('mol-big-formula').textContent = selectedMol.formula;
+  document.getElementById('mol-big-formula').style.color = selectedMol.color;
+  document.getElementById('mol-big-name').textContent = selectedMol.name;
+  document.getElementById('mol-description').textContent = selectedMol.desc;
+  document.getElementById('mol-mw').textContent = selectedMol.mw;
+  document.getElementById('mol-state').textContent = selectedMol.state;
+  molAngle = 0;
+}
+
+function initMolCanvas() {
+  if (molAnimId) cancelAnimationFrame(molAnimId);
+  animMol();
+}
+
+function animMol() {
+  drawMol();
+  molAngle += 0.012;
+  molAnimId = requestAnimationFrame(animMol);
+}
+
+function drawMol() {
+  const canvas = document.getElementById('molCanvas');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = rect.width, H = rect.height;
+  const cx = W / 2, cy = H / 2;
+
+  ctx.fillStyle = '#050508';
+  ctx.fillRect(0, 0, W, H);
+
+  const mol = selectedMol;
+  const cos = Math.cos(molAngle), sin = Math.sin(molAngle);
+
+  // Rotate atoms
+  const rotated = mol.atoms.map(a => ({
+    ...a,
+    rx: a.x * cos - a.y * sin * 0.3,
+    ry: a.x * sin * 0.3 + a.y * cos
+  }));
+
+  // Draw bonds
+  mol.bonds.forEach(([i, j]) => {
+    const a = rotated[i], b = rotated[j];
+    const grad = ctx.createLinearGradient(cx + a.rx, cy + a.ry, cx + b.rx, cy + b.ry);
+    grad.addColorStop(0, a.color + '99');
+    grad.addColorStop(1, b.color + '99');
+    ctx.beginPath();
+    ctx.moveTo(cx + a.rx, cy + a.ry);
+    ctx.lineTo(cx + b.rx, cy + b.ry);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  });
+
+  // Draw atoms
+  rotated.forEach(a => {
+    // Glow
+    const grd = ctx.createRadialGradient(cx + a.rx, cy + a.ry, 0, cx + a.rx, cy + a.ry, a.r * 2.5);
+    grd.addColorStop(0, a.color + '44');
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(cx + a.rx, cy + a.ry, a.r * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+
+    // Atom circle
+    ctx.beginPath();
+    ctx.arc(cx + a.rx, cy + a.ry, a.r, 0, Math.PI * 2);
+    const atomGrad = ctx.createRadialGradient(cx + a.rx - a.r * 0.3, cy + a.ry - a.r * 0.3, 0, cx + a.rx, cy + a.ry, a.r);
+    atomGrad.addColorStop(0, a.color + 'ff');
+    atomGrad.addColorStop(1, a.color + '88');
+    ctx.fillStyle = atomGrad;
+    ctx.fill();
+
+    // Symbol
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = `bold ${Math.max(8, a.r * 0.9)}px JetBrains Mono, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(a.sym, cx + a.rx, cy + a.ry);
+  });
+}
+
+// ─── REACTIONS ───
+const commonReactions = [
+  {
+    type: 'Combustion', color: '#ff7043',
+    eq: '<span class="coeff">CH₄</span> + <span class="coeff">2</span>O₂ <span class="arrow">→</span> CO₂ + <span class="coeff">2</span>H₂O',
+    desc: 'Complete combustion of methane. Produces carbon dioxide and water. Used in natural gas heating.'
+  },
+  {
+    type: 'Synthesis', color: '#39ff7a',
+    eq: '<span class="coeff">2</span>H₂ + O₂ <span class="arrow">→</span> <span class="coeff">2</span>H₂O',
+    desc: 'Hydrogen combustion. Highly exothermic synthesis reaction producing water.'
+  },
+  {
+    type: 'Decomposition', color: '#ce93d8',
+    eq: '<span class="coeff">2</span>H₂O₂ <span class="arrow">→</span> <span class="coeff">2</span>H₂O + O₂',
+    desc: 'Decomposition of hydrogen peroxide. Catalyzed by MnO₂ or biological enzymes.'
+  },
+  {
+    type: 'Acid-Base', color: '#00e5ff',
+    eq: 'HCl + NaOH <span class="arrow">→</span> NaCl + H₂O',
+    desc: 'Neutralization reaction. Strong acid + strong base → salt + water.'
+  },
+  {
+    type: 'Redox', color: '#ffd54f',
+    eq: 'Zn + CuSO₄ <span class="arrow">→</span> ZnSO₄ + Cu',
+    desc: 'Single displacement. Zinc oxidized, copper reduced. Classic electrochemistry example.'
+  },
+  {
+    type: 'Precipitation', color: '#f06292',
+    eq: 'AgNO₃ + NaCl <span class="arrow">→</span> AgCl↓ + NaNO₃',
+    desc: 'Silver chloride precipitates (↓) from solution. Used in qualitative analysis.'
+  },
+  {
+    type: 'Combustion', color: '#ff7043',
+    eq: 'C + O₂ <span class="arrow">→</span> CO₂',
+    desc: 'Carbon combustion. The simplest combustion reaction. Releases ~393 kJ/mol.'
+  },
+  {
+    type: 'Synthesis', color: '#39ff7a',
+    eq: '<span class="coeff">2</span>Na + Cl₂ <span class="arrow">→</span> <span class="coeff">2</span>NaCl',
+    desc: 'Formation of table salt. Vigorous exothermic reaction between Na metal and chlorine gas.'
+  }
+];
+
+function buildReactions() {
+  const list = document.getElementById('reactions-list');
+  commonReactions.forEach(r => {
+    list.innerHTML += `
+      <div class="rxn-card">
+        <div class="rxn-type-badge" style="background:${r.color}22; color:${r.color}; border:1px solid ${r.color}44">${r.type}</div>
+        <div class="rxn-equation">${r.eq}</div>
+        <div class="rxn-desc">${r.desc}</div>
+      </div>
+    `;
+  });
+}
+
+// Simple equation balancer (covers common patterns)
+const knownBalanced = {
+  'H2+O2->H2O': '2H₂ + O₂ → 2H₂O',
+  'H2+O2->H2O+': '2H₂ + O₂ → 2H₂O',
+  'N2+H2->NH3': 'N₂ + 3H₂ → 2NH₃',
+  'C+O2->CO2': 'C + O₂ → CO₂',
+  'CH4+O2->CO2+H2O': 'CH₄ + 2O₂ → CO₂ + 2H₂O',
+  'HCL+NAOH->NACL+H2O': 'HCl + NaOH → NaCl + H₂O',
+  'HCL+NAOH->H2O': 'HCl + NaOH → NaCl + H₂O',
+  'NA+CL2->NACL': '2Na + Cl₂ → 2NaCl',
+  'H2O2->H2O+O2': '2H₂O₂ → 2H₂O + O₂',
+  'ZN+CUSO4->ZNSO4+CU': 'Zn + CuSO₄ → ZnSO₄ + Cu',
+  'AGNO3+NACL->AGCL+NANO3': 'AgNO₃ + NaCl → AgCl↓ + NaNO₃',
+};
+
+function balanceEquation() {
+  const r1 = document.getElementById('rxn-r1').value.trim().toUpperCase().replace(/\s/g,'');
+  const r2 = document.getElementById('rxn-r2').value.trim().toUpperCase().replace(/\s/g,'');
+  const p1 = document.getElementById('rxn-p1').value.trim().toUpperCase().replace(/\s/g,'');
+  const p2 = document.getElementById('rxn-p2').value.trim().toUpperCase().replace(/\s/g,'');
+
+  const key = `${r1}+${r2}->${p1}${p2 ? '+' + p2 : ''}`.replace(/\+$/,'');
+  const result = document.getElementById('rxn-result');
+
+  if (knownBalanced[key]) {
+    result.innerHTML = `<span class="rxn-balanced">✓ BALANCED: </span><span style="color:var(--text); font-size:16px; margin-left:8px;">${knownBalanced[key]}</span>`;
+  } else {
+    const r1d = document.getElementById('rxn-r1').value.trim();
+    const r2d = document.getElementById('rxn-r2').value.trim();
+    const p1d = document.getElementById('rxn-p1').value.trim();
+    const p2d = document.getElementById('rxn-p2').value.trim();
+    result.innerHTML = `<span style="color:var(--yellow)">⚡ </span><span style="color:var(--text)">${r1d} + ${r2d} → ${p1d}${p2d ? ' + ' + p2d : ''}</span><span class="rxn-info" style="margin-left:12px;">Manual verification recommended</span>`;
+  }
+}
+
+// ─── CALCULATORS ───
+const calculators = [
+  {
+    title: '⚗ Molar Mass',
+    formula: 'M = Σ(Aᵢ × nᵢ)',
+    inputs: [
+      { label: 'Formula', key: 'formula', unit: '', placeholder: 'e.g. H2O', type: 'text' }
+    ],
+    resultLabel: 'MOLAR MASS',
+    resultUnit: 'g/mol',
+    calc: (v) => {
+      const atomicMasses = {H:1.008,He:4.003,Li:6.941,Be:9.012,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998,Ne:20.18,Na:22.99,Mg:24.305,Al:26.982,Si:28.086,P:30.974,S:32.06,Cl:35.45,Ar:39.948,K:39.098,Ca:40.078,Fe:55.845,Cu:63.546,Zn:65.38,Ag:107.868,Au:196.967,Hg:200.592,Pb:207.2};
+      let formula = v.formula || '';
+      let mass = 0;
+      const regex = /([A-Z][a-z]?)(\d*)/g;
+      let match;
+      while ((match = regex.exec(formula)) !== null) {
+        const sym = match[1], cnt = parseInt(match[2] || '1');
+        if (atomicMasses[sym]) mass += atomicMasses[sym] * cnt;
+      }
+      return mass > 0 ? mass.toFixed(4) : '—';
+    }
+  },
+  {
+    title: '🔢 Moles ↔ Grams',
+    formula: 'n = m / M',
+    inputs: [
+      { label: 'Mass (m)', key: 'mass', unit: 'g', placeholder: '18', type: 'number' },
+      { label: 'Molar Mass (M)', key: 'mm', unit: 'g/mol', placeholder: '18.015', type: 'number' }
+    ],
+    resultLabel: 'MOLES',
+    resultUnit: 'mol',
+    calc: (v) => (v.mass && v.mm) ? (parseFloat(v.mass) / parseFloat(v.mm)).toFixed(5) : '—'
+  },
+  {
+    title: '⚡ Concentration',
+    formula: 'C = n / V',
+    inputs: [
+      { label: 'Moles (n)', key: 'moles', unit: 'mol', placeholder: '0.5', type: 'number' },
+      { label: 'Volume (V)', key: 'vol', unit: 'L', placeholder: '1.0', type: 'number' }
+    ],
+    resultLabel: 'CONCENTRATION',
+    resultUnit: 'mol/L',
+    calc: (v) => (v.moles && v.vol) ? (parseFloat(v.moles) / parseFloat(v.vol)).toFixed(4) : '—'
+  },
+  {
+    title: '🌡 Ideal Gas Law',
+    formula: 'PV = nRT',
+    inputs: [
+      { label: 'Pressure (P)', key: 'p', unit: 'atm', placeholder: '1', type: 'number' },
+      { label: 'Volume (V)', key: 'v', unit: 'L', placeholder: '22.4', type: 'number' },
+      { label: 'Temp (T)', key: 't', unit: 'K', placeholder: '273', type: 'number' }
+    ],
+    resultLabel: 'MOLES (n)',
+    resultUnit: 'mol',
+    calc: (v) => (v.p && v.v && v.t) ? (parseFloat(v.p) * parseFloat(v.v) / (0.08206 * parseFloat(v.t))).toFixed(5) : '—'
+  },
+  {
+    title: '🔥 Percent Composition',
+    formula: '% = (mₑₗ / M) × 100',
+    inputs: [
+      { label: 'Element mass', key: 'em', unit: 'g/mol', placeholder: '16', type: 'number' },
+      { label: 'Molar mass', key: 'mm', unit: 'g/mol', placeholder: '18.015', type: 'number' }
+    ],
+    resultLabel: 'PERCENT',
+    resultUnit: '%',
+    calc: (v) => (v.em && v.mm) ? ((parseFloat(v.em) / parseFloat(v.mm)) * 100).toFixed(3) : '—'
+  },
+  {
+    title: '⚖ Dilution',
+    formula: 'C₁V₁ = C₂V₂',
+    inputs: [
+      { label: 'C₁ (initial)', key: 'c1', unit: 'M', placeholder: '12', type: 'number' },
+      { label: 'V₁ (initial)', key: 'v1', unit: 'mL', placeholder: '10', type: 'number' },
+      { label: 'V₂ (final)', key: 'v2', unit: 'mL', placeholder: '100', type: 'number' }
+    ],
+    resultLabel: 'C₂ FINAL',
+    resultUnit: 'M',
+    calc: (v) => (v.c1 && v.v1 && v.v2) ? ((parseFloat(v.c1) * parseFloat(v.v1)) / parseFloat(v.v2)).toFixed(4) : '—'
+  }
+];
+
+function buildCalculators() {
+  const grid = document.getElementById('calc-grid');
+  calculators.forEach((calc, ci) => {
+    const inputsHtml = calc.inputs.map(inp => `
+      <div class="calc-input-row">
+        <span class="calc-label">${inp.label}</span>
+        <input class="calc-input" type="${inp.type}" placeholder="${inp.placeholder}"
+          oninput="calcUpdate(${ci})"
+          id="ci-${ci}-${inp.key}" />
+        <span class="calc-unit">${inp.unit}</span>
+      </div>
+    `).join('');
+
+    grid.innerHTML += `
+      <div class="calc-card">
+        <div class="calc-title">${calc.title}</div>
+        <div class="calc-formula-tag">${calc.formula}</div>
+        <div class="calc-inputs">${inputsHtml}</div>
+        <div class="calc-result">
+          <span class="calc-result-label">${calc.resultLabel}</span>
+          <span class="calc-result-val" id="cr-${ci}">—</span>
+          <span style="font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted)">${calc.resultUnit}</span>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function calcUpdate(ci) {
+  const calc = calculators[ci];
+  const vals = {};
+  calc.inputs.forEach(inp => {
+    const el = document.getElementById(`ci-${ci}-${inp.key}`);
+    vals[inp.key] = el ? el.value : '';
+  });
+  const result = calc.calc(vals);
+  const el = document.getElementById(`cr-${ci}`);
+  if (el) {
+    el.textContent = result;
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+  }
+}
+
+// ─── INIT ───
+buildPeriodicTable();
+buildMolecules();
+buildReactions();
+buildCalculators();
+</script>
+</body>
+</html>
